@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>وكيل البناء</title>
+<style>
+:root{--paper:#123f73;--line:#ffffff30;--ink:#eef6ff;--mark:#ffd34d}
+body{margin:0;padding:24px;font:16px/1.7 Tahoma,sans-serif;color:var(--ink);background:var(--paper) linear-gradient(var(--line) 1px,transparent 1px) 0 0/24px 24px;min-height:100vh;box-sizing:border-box}
+body::before{content:"";position:fixed;inset:0;background:linear-gradient(90deg,var(--line) 1px,transparent 1px) 0 0/24px 24px;pointer-events:none;z-index:-1}
+main{max-width:640px;margin:auto}h1{margin:0}#status{color:var(--mark);font-size:1.3rem}
+#drop{display:block;border:2px dashed var(--ink);padding:32px;text-align:center;cursor:pointer;margin:16px 0;background:var(--paper)}
+#drop.over,#drop:focus-within{border-color:var(--mark)}#drop input{opacity:0;position:absolute;width:1px}
+input[type=text],button{font:inherit;padding:8px 14px;border:1px solid var(--ink);background:var(--paper);color:var(--ink)}
+input[type=text]{width:100%;box-sizing:border-box}
+button{cursor:pointer;margin:6px 0 0 4px}button.go{background:var(--mark);color:#102a4a;border-color:var(--mark)}
+#log{background:#0b2b52;padding:12px;height:240px;overflow:auto;white-space:pre-wrap}
+</style>
+<main>
+<h1>وكيل البناء</h1>
+<div id="status">جار الاتصال...</div>
+<label id="drop">اسحب مخططا هنا أو اضغط للاختيار<br><small>صورة تصميم، أو ملف nbt، أو خطة json</small>
+<input id="file" type="file" accept="image/*,.nbt,.json"></label>
+<input id="cmd" type="text" placeholder="قسم هذا الطابق إلى غرفتين وصالة" aria-label="الأمر">
+<div>
+<button class="go" id="send">أرسل الأمر</button>
+<button data-c="ok">موافق على المعاينة</button><button data-c="cancel">إلغاء</button><button data-c="undo">تراجع</button>
+<button data-c="follow">اتبعني</button><button data-c="stay">انتظر هنا</button>
+</div>
+<div id="log" aria-live="polite"></div>
+</main>
+<script>
+const token=location.hash.slice(1), $=id=>document.getElementById(id);
+async function api(path,body){
+  const r=await fetch('/api/'+path,{method:'POST',headers:{'X-Token':token},body});
+  if(!r.ok) throw new Error(await r.text());
+  return r;
+}
+const fail=e=>alert('لم يرسل: '+e.message);
+function command(c){ if(c.trim()) api('command',c).catch(fail); }
+$('send').onclick=()=>{command($('cmd').value);$('cmd').value='';};
+$('cmd').onkeydown=e=>{if(e.key==='Enter')$('send').click();};
+document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>command(b.dataset.c));
+function upload(f){
+  if(!f) return;
+  if(f.type.startsWith('image/')){
+    const r=new FileReader(); r.onload=()=>api('image',r.result).catch(fail); r.readAsDataURL(f);
+  } else if(f.name.endsWith('.nbt')) api('nbt',f).catch(fail);
+  else if(f.name.endsWith('.json')) api('json',f).catch(fail);
+  else alert('الأنواع المدعومة: صورة، nbt، json');
+}
+$('file').onchange=e=>{upload(e.target.files[0]);e.target.value='';};
+const d=$('drop');
+d.ondragover=e=>{e.preventDefault();d.classList.add('over');};
+d.ondragleave=()=>d.classList.remove('over');
+d.ondrop=e=>{e.preventDefault();d.classList.remove('over');upload(e.dataTransfer.files[0]);};
+setInterval(async()=>{
+  try{const s=await(await api('status')).json();$('status').textContent=s.status;
+    const t=s.log.join('\n'); if($('log').textContent!==t){$('log').textContent=t;$('log').scrollTop=1e9;}
+  }catch(e){$('status').textContent='غير متصل: افتح العالم ثم اكتب في اللعبة /ai web';}
+},1500);
+</script>
+</html>
